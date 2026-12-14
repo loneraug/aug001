@@ -773,6 +773,7 @@ body{font-family:sans-serif;margin:12px}
       var o = await readPack(new Uint8Array(await f.arrayBuffer()));
       C = o; srcInfo = "설정팩 등록(" + f.name + ")"; applyCores(); restoreWin(); lastW = JSON.stringify(winState()); save(); render(); window.MH_PACK.redraw();
       pst("설정팩을 등록했습니다: " + f.name + " (게임별 설정 " + Object.keys(C.games).length + "개)");
+      return true;
     } catch (e) { pst("설정팩 등록 실패: " + f.name + " - " + errText(e)); }
   }
   function revertEmb() {
@@ -809,6 +810,23 @@ body{font-family:sans-serif;margin:12px}
     }, false);
   }
 
+  /* ---- 내장 롬팩의 설정팩 자동 적용 ----
+     설정팩 내용마다 한 번만 적용한다(이후 시작은 자동 저장을 써서, 그 뒤에 바꾼 값이 유지된다). */
+  var readyDone, ready = new Promise(function (res) { readyDone = res; });
+  async function autoApply(name, bytes) {
+    await ready;
+    var o; try { o = await readPack(bytes); } catch (e) { return ""; } // 설정팩이 아니면 넘어간다
+    var h = 2166136261, i, id, key = LS_KEY + ".applied";
+    for (i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619) >>> 0;
+    id = name + ":" + bytes.length + ":" + h;
+    try { if (localStorage.getItem(key) === id && localStorage.getItem(LS_KEY)) return ""; } catch (e) { }
+    var lost = lostCheats(o);
+    if (lost) return "내장 설정팩을 자동 적용하지 않았습니다(치트 " + lost + "개가 사라짐). 적용하려면 '설정적용'을 누르세요.";
+    if (!(await packApply(name, bytes))) return "내장 설정팩 적용 실패: " + name;
+    try { localStorage.setItem(key, id); } catch (e) { }
+    return "내장 설정팩을 적용했습니다: " + name;
+  }
+
   /* ---- 시작(문서를 모두 읽은 뒤: 롬팩 보관함이 만들어진 다음) ---- */
   async function init() {
     if (!window.MH_PACK) return;
@@ -820,6 +838,7 @@ body{font-family:sans-serif;margin:12px}
     if (ls) { C = ls; srcInfo = "브라우저 자동 저장"; } else if (embCfg) { C = clone(embCfg); srcInfo = "내장 설정팩"; } else srcInfo = "기본값";
     applyCores(); restoreWin(); lastW = JSON.stringify(winState()); watchWin(); hotInit();
     window.MH_PACK.redraw(); refreshBtn(); setInterval(refreshBtn, 400); st("");
+    readyDone();
   }
   /* ---- 치트 저장 목록 (v0.06): games.<게임>.cheats.<코어> = [항목] ---- */
   function cheatsGet(game, core) { // 저장된 배열 그대로(읽기 전용으로 쓴다). 없으면 빈 배열
@@ -871,7 +890,7 @@ body{font-family:sans-serif;margin:12px}
     return n;
   }
   function packApply(name, bytes) { return regFile({ name: name, arrayBuffer: function () { return Promise.resolve(bytes); } }); } // 설정 창에 놓은 것과 같은 처리
-  window.MH_CFG = { packRead: readPack, lostCheats: lostCheats, packApply: packApply, cheatsGet: cheatsGet, cheatsSet: cheatsSet, optsGet: optsGet, optsSet: optsSet, apply: apply, mark: mark, cores: function () { if (!C) return; syncCores(); save(); if (ui.win && ui.win.style.display !== "none" && T.kind === "game") render(); }, moveWin: moveWin, sizeWin: sizeWin, reapply: onStart, hotKeyCodes: function (id) { return C ? hotCodes(hotEff(id)) : []; }, afGet: afGet, afSet: afSet, emu: emu, flash: flash, layer: layer, game: function () { return curGame; }, codeName: codeName, xkMap: function () { return C && curGame ? xkMap() : {}; } };
+  window.MH_CFG = { autoApply: autoApply, packRead: readPack, lostCheats: lostCheats, packApply: packApply, cheatsGet: cheatsGet, cheatsSet: cheatsSet, optsGet: optsGet, optsSet: optsSet, apply: apply, mark: mark, cores: function () { if (!C) return; syncCores(); save(); if (ui.win && ui.win.style.display !== "none" && T.kind === "game") render(); }, moveWin: moveWin, sizeWin: sizeWin, reapply: onStart, hotKeyCodes: function (id) { return C ? hotCodes(hotEff(id)) : []; }, afGet: afGet, afSet: afSet, emu: emu, flash: flash, layer: layer, game: function () { return curGame; }, codeName: codeName, xkMap: function () { return C && curGame ? xkMap() : {}; } };
   document.addEventListener("DOMContentLoaded", function () { init().catch(function (e) { console.warn("설정 시작 오류", e); }); });
 })();
 /*MAME-CONFIG-END*/
@@ -2656,6 +2675,15 @@ body{font-family:sans-serif;margin:12px}
     S.packs.forEach(function (p) { if (p.src === "emb" && S.keep[p.name] === false && !hit[p.name]) ops.push({ act: "remove", name: p.name }); });
     S.ops = ops;
   }
+  async function applyEmbCfg() { // 게임/BIOS 가 없는 내장 롬팩이 설정팩이면 바로 적용한다
+    if (!window.MH_CFG) return;
+    for (var i = 0; i < S.packs.length; i++) {
+      var p = S.packs[i];
+      if (p.src !== "emb" || gamesOf(p).length || biosOf(p).length) continue;
+      var m = await window.MH_CFG.autoApply(p.name, p.bytes);
+      if (m) msg(m);
+    }
+  }
   async function loadEmb() { // 내장 선언 값을 읽어 롬팩으로 나타낸다
     var first = 0;
     for (var i = 0; i < S.decls.length; i++) {
@@ -2879,7 +2907,7 @@ body{font-family:sans-serif;margin:12px}
   S.decls = embScan(S.snap).map(function (d) { return { name: d.name, cname: d.cname, chars: 0, err: "" }; });
   window.MH_PACK = { pick: pick, hookBios: hookBios, version: MH_VER, packs: function () { return S.packs; }, getCores: function () { return S.cores; }, setCores: function (o) { S.cores = o || {}; renderGames(); }, selGames: function () { return Object.keys(S.gsel); }, redraw: function () { renderGames(); }, zipList: zipList, zipRead: zipRead, selfText: embSelfText, selfName: selfFileName, b64: bytesToB64, unb64: b64ToBytes, fmtBytes: fmtBytes }; // 3단계 설정팩이 코어 선택을 저장/복원할 때 쓴다
   ui(); render(); movePanel(); resizePanel(); dropInit();
-  loadEmb().catch(function (e) { msg("[내장] 읽기 오류: " + errText(e)); }).then(function () { return autoLoad(); }).catch(function (e) { msg("[자동] 불러오기 오류: " + errText(e)); }); // 내장을 다 읽은 뒤에 이어서 폴더의 Rom번호 파일을 자동으로 불러온다
+  loadEmb().then(applyEmbCfg).catch(function (e) { msg("[내장] 읽기 오류: " + errText(e)); }).then(function () { return autoLoad(); }).catch(function (e) { msg("[자동] 불러오기 오류: " + errText(e)); }); // 내장을 다 읽은 뒤에 이어서 폴더의 Rom번호 파일을 자동으로 불러온다
 })();
 /*MAME-ROMPACK-END*/
 </script></body></html>
