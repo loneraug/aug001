@@ -19,7 +19,7 @@ body{font-family:sans-serif;margin:12px}
 </head>
 <body>
 <div id="mh-bar">
-  코어 <select id="mh-core"><option value="mame2003" selected="">mame2003</option><option value="fbneo">fbneo</option></select>
+  코어 <select id="mh-core"><option value="mame2003">mame2003</option><option value="fbneo" selected="">fbneo</option></select>
   롬 zip <input type="file" id="mh-rom" accept=".zip">
   <button id="mh-run">실행</button>
   <button id="mh-reset">처음으로</button>
@@ -326,7 +326,7 @@ body{font-family:sans-serif;margin:12px}
     Object.keys(cs).forEach(function (z) { var g = gname(z); if (cs[z] !== "mame2003" && cs[z] !== "fbneo") return; seen[g] = 1; (C.games[g] = C.games[g] || {}).core = cs[z]; });
     Object.keys(C.games).forEach(function (g) { if (!seen[g] && C.games[g].core) { delete C.games[g].core; if (!Object.keys(C.games[g]).length) delete C.games[g]; } });
   }
-  function coreOfZip(z) { var c = window.MH_PACK.getCores()[String(z).toLowerCase()]; return c === "fbneo" ? "fbneo" : "mame2003"; }
+  function coreOfZip(z) { var c = window.MH_PACK.getCores()[String(z).toLowerCase()]; return c === "mame2003" ? "mame2003" : "fbneo"; }
 
   /* ---- 조작 키 적용(로더가 loader.js 를 붙이기 전에 호출) ---- */
   function effKeys(name) { var k = {}, gk = C.global.keys, ok = name && C.games[name] ? C.games[name].keys : null; Object.keys(gk).forEach(function (i) { k[i] = gk[i]; }); if (ok) Object.keys(ok).forEach(function (i) { k[i] = ok[i]; }); return k; }
@@ -692,7 +692,7 @@ body{font-family:sans-serif;margin:12px}
     ui.target = el("div", { id: "mh-cfg-target", style: "font-size:12px" });
     ui.coresel = el("select", { id: "mh-cfg-core" }, [el("option", { value: "", text: "(여러 값)" }), el("option", { value: "mame2003", text: "mame2003" }), el("option", { value: "fbneo", text: "fbneo" })]);
     ui.coresel.onchange = function () { if (this.value) setCore(this.value); };
-    ui.corerow = el("div", { id: "mh-cfg-corerow", style: "margin-top:4px" }, ["코어 ", ui.coresel, el("span", { style: "font-size:12px;margin-left:4px", text: "(기본 mame2003, 실행되지 않으면 다른 코어를 시도)" })]);
+    ui.corerow = el("div", { id: "mh-cfg-corerow", style: "margin-top:4px" }, ["코어 ", ui.coresel, el("span", { style: "font-size:12px;margin-left:4px", text: "(기본 fbneo, 실행되지 않으면 다른 코어를 시도)" })]);
     ui.keys = el("div", { id: "mh-cfg-keys", style: "border-bottom:1px solid #dde" });
     ui.clear = bt("개별 설정 지우기", clearOwn, "mh-cfg-clear");
     ui.pack = el("div", { id: "mh-cfg-pack", style: "border-top:1px solid #dde;margin-top:6px;padding-top:4px" });
@@ -2297,7 +2297,7 @@ body{font-family:sans-serif;margin:12px}
   function isBios(p, g) { return BIOS_NAMES.indexOf(g.name.replace(/\.zip$/i, "").toLowerCase()) >= 0; } // 이름 목록으로만 자동 인식한다(수동 지정 없음)
   function gamesOf(p) { return p.gl || (p.gl = p.games.filter(function (g) { return !isBios(p, g); })); } // 분류가 바뀌지 않으므로 롬팩마다 한 번만 계산
   function biosOf(p) { return p.bl || (p.bl = p.games.filter(function (g) { return isBios(p, g); })); }
-  function coreOf(name) { var c = S.cores[name.toLowerCase()]; return CORES.indexOf(c) >= 0 ? c : "mame2003"; } // 기본 mame2003, 게임별 기억
+  function coreOf(name) { var c = S.cores[name.toLowerCase()]; return CORES.indexOf(c) >= 0 ? c : "fbneo"; } // 기본 fbneo, 게임별 기억
   function packById(id) { for (var i = 0; i < S.packs.length; i++) if (S.packs[i].id === id) return S.packs[i]; return null; }
 
   /* ---- 실행: 롬팩 게임 -> 로더(window.MH_PACK.pick) ---- */
